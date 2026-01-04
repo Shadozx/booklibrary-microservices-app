@@ -1,8 +1,5 @@
 package com.shadoww.parserservice.util.instances;
 
-
-//import com.shadoww.BookLibraryApp.model.image.ChapterImage;
-
 import com.shadoww.api.util.texformatters.elements.TextElement;
 import com.shadoww.api.util.texformatters.elements.TextElements;
 import lombok.Getter;
@@ -12,7 +9,6 @@ import lombok.Setter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-//import java.util.UUID;
 
 @Getter
 @Setter
@@ -21,18 +17,12 @@ public class ChapterInstance {
 
     private String title = "";
 
-//    private String text = "";
     private TextElements textElements = new TextElements();
 
     private int chapterNumber;
 
     private List<ImageInstance> images = new ArrayList<>();
 
-//    public ChapterInstance(String title, String text, int chapterNumber) {
-//        this.title = title;
-//        this.text = text;
-//        this.chapterNumber = chapterNumber;
-//    }
 
     public void addTitle(String title) {
         if (!this.title.isEmpty()) {
@@ -43,42 +33,39 @@ public class ChapterInstance {
     }
 
     public void addTextElement(TextElement element) {
-        if(!hasText(element)) {
+        // to avoid empty multi empty elements
+        TextElement lastElement = textElements.getLast();
+
+        if(!Objects.equals(lastElement, element)) {
             textElements.add(element);
         }
     }
 
     public void addAllTextElements(TextElements elements) {
         if (!elements.isEmpty()) {
-            this.textElements.addAll(elements);
+            for(var e : elements) {
+                addTextElement(e);
+            }
         }
     }
 
-//    public void addText(String text) {
-//        if (!this.hasText(text)) {
-//            this.text += Objects.equals(this.text, "") ? text : "\n" + text;
-//        }
-//    }
 
     public void addChapterImage(ImageInstance image) {
-        if (image != null) {
-
-//            image.setFileName(images.size() + "_" + UUID.randomUUID() + ".jpeg");
+        if (image != null && this.images.stream().noneMatch(i->i.getFileName().equals(image.getFileName()))) {
             this.images.add(image);
         }
     }
 
-//    private boolean hasText(String text) {
-//        return this.text.endsWith(text);
-//    }
+    public void addAllChapterImages(List<ImageInstance> images) {
+        for (var i : images) {
+            addChapterImage(i);
+        }
+    }
 
-    private boolean hasText(TextElement element) {
+    private boolean containsElement(TextElement element) {
         return textElements.contains(element);
     }
 
-    //    private String getParagraph(String text) {
-//        return "<p>" + text + "</p>";
-//    }
     public boolean isTitleEmpty() {
         return title == null || title.equals("");
     }
@@ -92,9 +79,8 @@ public class ChapterInstance {
     }
 
     public void addChapterInstance(ChapterInstance chapter) {
-        this.textElements.addAll(chapter.getTextElements());
-        this.images.addAll(chapter.getImages());
-
+        addAllTextElements(chapter.getTextElements());
+        addAllChapterImages(chapter.getImages());
     }
 
     @Override

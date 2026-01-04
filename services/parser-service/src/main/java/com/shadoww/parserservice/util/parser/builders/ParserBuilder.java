@@ -62,29 +62,31 @@ public class ParserBuilder {
         Parser parser = new Parser();
 
         if (bookParserBuilder != null) {
-            parser.setBookParser(bookParserBuilder.getBookParser());
+            parser.setBookParser(bookParserBuilder.build());
         }
         if (bookImageParserBuilder != null) {
-            parser.setBookImageParser(bookImageParserBuilder.getBookImageParser());
+            parser.setBookImageParser(bookImageParserBuilder.build());
         }
         if (chapterParserBuilder != null) {
             parser.setChapterParser(chapterParserBuilder.getChapterParser());
         }
         if (authorParserBuilder != null) {
-            parser.setAuthorParser(authorParserBuilder.getAuthorParser());
+            parser.setAuthorParser(authorParserBuilder.build());
         }
 
         if (bookSeriesParserBuilder != null) {
-            parser.setBookSeriesParser(bookSeriesParserBuilder.getBookSeriesParser());
+            parser.setBookSeriesParser(bookSeriesParserBuilder.build());
+        }
+
+        if (booksParserBuilder != null) {
+            parser.setBooksParser(booksParserBuilder.getBooksParser());
         }
 
         if (host != null) {
             parser.setHost(host);
         }
 
-        if (booksParserBuilder != null) {
-            parser.setBooksParser(booksParserBuilder.getBooksParser());
-        }
+
 
         return parser;
     }

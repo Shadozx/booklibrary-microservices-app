@@ -1,9 +1,7 @@
 package com.shadoww.parserservice.util.parser.selectors;
 
-import com.shadoww.parserservice.util.parser.interfaces.ChapterLinks;
-import com.shadoww.parserservice.util.parser.interfaces.FilterElements;
-import com.shadoww.parserservice.util.parser.interfaces.Paragraph;
-import com.shadoww.parserservice.util.parser.interfaces.TextConvector;
+import com.shadoww.parserservice.util.parser.paragraphprocessor.ParagraphProcessor;
+import com.shadoww.parserservice.util.parser.textconvector.TextConvector;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -11,35 +9,22 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+/**
+ * A selector for parsing individual chapters, including titles, text selectors,
+ * and processing rules for chapter content.
+ */
 @Setter
 @Getter
-public class ChapterSelector {
-
-    private List<String> titles;
-
+public class ChapterSelector extends BaseSelector {
+    private List<String> titles = new ArrayList<>();
     private String textSelector;
-
     private String selector;
 
-    private List<String> deleteElements;
-
     private TextConvector textConvector;
-
-    // звідки брати силки на глави
-    private ChapterLinks chapterLinks;
-
-
-    // як перетворювати елементи тексту
-    private Paragraph paragraph;
-
-
-    private FilterElements filterElements;
-
+    private ParagraphProcessor paragraphProcessor;
 
     public void addTitles(String... titles) {
-        if (this.titles == null) this.titles = new ArrayList<>();
-
         this.titles.addAll(Arrays.asList(titles));
     }
-}
 
+}

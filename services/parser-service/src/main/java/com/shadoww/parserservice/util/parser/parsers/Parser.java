@@ -1,18 +1,14 @@
 package com.shadoww.parserservice.util.parser.parsers;
 
 
-//import com.shadoww.BookLibraryApp.model.Author;
-//import com.shadoww.BookLibraryApp.model.Book;
-//import com.shadoww.BookLibraryApp.model.BookSeries;
-//import com.shadoww.BookLibraryApp.model.Chapter;
-//import com.shadoww.BookLibraryApp.model.image.BookImage;
-//import com.shadoww.BookLibraryApp.model.image.ChapterImage;
 import com.shadoww.parserservice.util.instances.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.jsoup.nodes.Document;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 
 @Setter
 @Getter
@@ -32,38 +28,31 @@ public class Parser {
 
     private String host;
 
-    // те що отримуємо в результаті парсингу
-//    private Book book;
-
     private List<ChapterInstance> chapters;
 
     private List<ImageInstance> images;
 
-    public BookInstance parseBook(String url) throws IOException {
-
-        BookInstance result = bookParser.parse(url);
-
-//        if (result != null) {
-//
-//            result.setUploadedUrl(url);
-//        }
-
-        return result;
-    }
-
     public boolean canParseBook(String url) {
+        checkIsUrlNull(url);
+
         if (bookParser == null) return false;
 
         return bookParser.canParseBook(url);
     }
 
     public boolean canParseAuthorBooks(String url) {
+
+        checkIsUrlNull(url);
+
         if (booksParser == null) return false;
 
         return booksParser.canParseAuthor(url);
     }
 
     public boolean canParseBookSeriesBooks(String url) {
+
+        checkIsUrlNull(url);
+
         if (booksParser == null) return false;
 
         return booksParser.canParseBookSeries(url);
@@ -74,21 +63,10 @@ public class Parser {
         return bookImageParser != null;
     }
 
-    public ImageInstance parseBookImage(String url) {
-        try {
-            if (bookImageParser == null || !canParseBookImage()) {
-                throw new IllegalArgumentException("Немає здатності парсити фото книги");
-            }
-
-            return bookImageParser.parse(url);
-        } catch (IOException e) {
-            System.out.println(e.getMessage());
-        }
-
-        return null;
-    }
-
     public boolean canParseAuthor(String url) {
+
+        checkIsUrlNull(url);
+
         if (authorParser == null) {
             return false;
         }
@@ -96,15 +74,10 @@ public class Parser {
         return authorParser.canParseAuthor(url);
     }
 
-    public AuthorInstance parseAuthor(String url) throws IOException {
-        if (authorParser == null || !canParseAuthor(url)) {
-            throw new IllegalArgumentException("Немає здатності парсити автора");
-        }
-
-        return authorParser.parseAuthor(url);
-    }
-
     public boolean canParseBookSeries(String url) {
+
+        checkIsUrlNull(url);
+
         if (bookSeriesParser == null) {
             return false;
         }
@@ -112,18 +85,37 @@ public class Parser {
         return bookSeriesParser.canParseBookSeries(url);
     }
 
-    public BookSeriesInstance parseBookSeries(String url) throws IOException {
+    public boolean canParseChapters() {
+        return chapterParser != null;
+    }
+    public BookInstance parseBook(String url) throws IOException {
 
-        if (bookSeriesParser == null || !canParseBookSeries(url)) {
-            throw new IllegalArgumentException("Немає здатності парсити серії книг");
+        checkIsUrlNull(url);
+
+        if(!canParseBook(url)) {
+            throw new IllegalArgumentException("Немає здатності парсити книг!");
         }
 
-        return bookSeriesParser.parseSeries(url);
+        return bookParser.parse(url);
+    }
+
+    public ImageInstance parseBookImage(String url) throws IOException {
+
+        checkIsUrlNull(url);
+
+        if (!canParseBookImage()) {
+            throw new IllegalArgumentException("Немає здатності парсити фото книги");
+        }
+
+        return bookImageParser.parse(url);
+
     }
 
     public List<ChapterInstance> parseChapters(String url, BookInstance book) throws IOException {
 
-        if (chapterParser == null) {
+        checkIsUrlNull(url);
+
+        if (!canParseChapters()) {
             throw new IllegalArgumentException("Немає здатності парсити розділи книги");
         }
 
@@ -131,18 +123,18 @@ public class Parser {
             throw new IllegalArgumentException("Книга не може бути пустою!");
         }
 
-
-        chapters = chapterParser.parse(url, book);
+        chapters = chapterParser.parse(url);
 
         images = chapterParser.getChapterImages();
-
 
         return chapters;
     }
 
     public List<ChapterInstance> parseParallelChapters(String url, BookInstance book) throws IOException {
 
-        if (chapterParser == null) {
+        checkIsUrlNull(url);
+
+        if (!canParseChapters()) {
             throw new IllegalArgumentException("Немає здатності парсити розділи книги");
         }
 
@@ -150,18 +142,39 @@ public class Parser {
             throw new IllegalArgumentException("Книга не може бути пустою!");
         }
 
-
-        chapters = chapterParser.parseParallel(url, book);
+        chapters = chapterParser.parseParallel(url);
 
         images = chapterParser.getChapterImages();
-
 
         return chapters;
     }
 
+    public AuthorInstance parseAuthor(String url) throws IOException {
+
+        checkIsUrlNull(url);
+
+        if (!canParseAuthor(url)) {
+            throw new IllegalArgumentException("Немає здатності парсити автора");
+        }
+
+        return authorParser.parse(url);
+    }
+    public BookSeriesInstance parseBookSeries(String url) throws IOException {
+
+        checkIsUrlNull(url);
+
+        if (!canParseBookSeries(url)) {
+            throw new IllegalArgumentException("Немає здатності парсити серії книг");
+        }
+
+        return bookSeriesParser.parseSeries(url);
+    }
+
     public List<String> parseBooksByAuthor(String authorUrl) throws IOException {
-        if (authorParser == null) {
-            throw new IllegalArgumentException("Силка на серію книг не може бути пустою!");
+        checkIsUrlNull(authorUrl);
+
+        if (!canParseAuthorBooks(authorUrl)) {
+            throw new IllegalArgumentException("Немає здатності парсити книги автора!");
         }
 
         return booksParser.parseByAuthor(authorUrl);
@@ -169,11 +182,27 @@ public class Parser {
 
     public List<String> parseBooksBySeries(String seriesUrl) throws IOException {
 
-        if (seriesUrl == null) {
-            throw new IllegalArgumentException("Силка на серію книг не може бути пустою!");
+        checkIsUrlNull(seriesUrl);
+
+        if (!canParseBookSeriesBooks(seriesUrl)) {
+            throw new IllegalArgumentException("Немає здатності парсити серії книг!");
         }
+
 
         return booksParser.parseBySeries(seriesUrl);
     }
 
+    public List<ChapterInstance> parse(Document document) {
+        if (Objects.isNull(document)) {
+            throw new IllegalArgumentException("Document cannot be empty!");
+        }
+
+        return chapterParser.parse(document);
+    }
+
+    private void checkIsUrlNull(String url) {
+        if (url == null) {
+            throw new IllegalArgumentException("Силка не може бути пустою!");
+        }
+    }
 }

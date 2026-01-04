@@ -757,7 +757,7 @@ public class BooksFormatter {
         ChapterRequest request = new ChapterRequest();
 
         request.setTitle(instance.getTitle());
-        request.setPatternText(instance.getTextElements().toPatternText());
+//        request.setPatternText(instance.getTextElements().toPatternText());
         request.setChapterNumber(instance.getChapterNumber());
 
 //        System.out.println(request);

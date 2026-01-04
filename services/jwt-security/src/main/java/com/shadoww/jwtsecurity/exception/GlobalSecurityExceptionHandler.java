@@ -24,7 +24,7 @@ public class GlobalSecurityExceptionHandler extends GlobalExceptionHandler {
 
     @ExceptionHandler(ExpiredJwtException.class)
     public ResponseEntity<ExceptionResponse> handleExpiredJwtException(ExpiredJwtException e, WebRequest request) {
-        return buildErrorResponse(e,HttpStatus.UNAUTHORIZED, request);
+        return buildErrorResponse(e,"You are not authorized!", HttpStatus.UNAUTHORIZED, request);
     }
 
     @ExceptionHandler(UsernameNotFoundException.class)

@@ -1,4 +1,4 @@
-package com.shadoww.parserservice.util.parser.interfaces;
+package com.shadoww.parserservice.util.parser.elementsformatter;
 
 
 import org.jsoup.select.Elements;

@@ -73,7 +73,7 @@ public class ApiChaptersController {
         }
 
 
-        TextElements newElements = TextFormatter.parsePatternText(form.getPatternText().trim());
+        TextElements newElements = TextFormatter.parseEvaluatePatternText(form.getPatternText().trim());
 
 //        if (newElements.isEmpty()) return ResponseChapter.noContent();
 
@@ -107,7 +107,7 @@ public class ApiChaptersController {
 
         newChapter.setBook(book);
         newChapter.setTitle(form.getTitle());
-        newChapter.setText(newElements.toPatternText());
+//        newChapter.setText(newElements.toPatternText());
         newChapter.setChapterNumber(form.getChapterNumber());
 
 
@@ -141,7 +141,7 @@ public class ApiChaptersController {
 
         Chapter chapter = chapterService.readById(chapterId);
 
-        chapter.setText(TextFormatter.parsePatterns(chapter.getText()).html());
+//        chapter.setText(TextFormatter.parsePatterns(chapter.getText()).html());
 
 //        return ResponseEntity.ok(new ChapterResponse(chapter));
         return ResponseEntity.ok(chapterMapper.dtoToResponse(chapter));
@@ -155,7 +155,7 @@ public class ApiChaptersController {
 
         Chapter chapter = chapterService.getChapterByBookAndNumber(book, chapterNumber);
 
-        chapter.setText(TextFormatter.parsePatterns(chapter.getText()).html());
+//        chapter.setText(TextFormatter.parsePatterns(chapter.getText()).html());
 
         return ResponseEntity.ok(chapterMapper.dtoToResponse(chapter));
 
@@ -197,7 +197,7 @@ public class ApiChaptersController {
         chapter.setTitle(form.getTitle());
         chapter.setChapterNumber(form.getChapterNumber());
 
-        TextElements oldElements = TextFormatter.parsePatternText(chapter.getText());
+        TextElements oldElements = TextFormatter.parseEvaluatePatternText(chapter.getText());
 
         if (newElements.equals(oldElements)) {
             return new ResponseEntity<>("Нічого нового не було додано", HttpStatus.SEE_OTHER);
@@ -241,7 +241,7 @@ public class ApiChaptersController {
 //
 //        imageService.createChapterImages(images);
 
-        chapter.setText(newElements.toPatternText());
+//        chapter.setText(newElements.toPatternText());
 
 //        chapterService.create(chapter);
 
@@ -271,7 +271,7 @@ public class ApiChaptersController {
     }
 
     private Chapter changeTextToHtml(Chapter chapter) {
-        chapter.setText(TextFormatter.parsePatterns(chapter.getText()).html());
+//        chapter.setText(TextFormatter.parsePatterns(chapter.getText()).html());
 
         return chapter;
     }

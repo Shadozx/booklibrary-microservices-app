@@ -1,47 +1,39 @@
 package com.shadoww.parserservice.util.parser.selectors;
 
-
-import com.shadoww.parserservice.util.parser.interfaces.ChapterLinks;
 import com.shadoww.parserservice.util.parser.interfaces.ChapterSelectorSwitcher;
-import com.shadoww.parserservice.util.parser.interfaces.ElementsFormatter;
-import com.shadoww.parserservice.util.parser.interfaces.FilterElements;
+import com.shadoww.parserservice.util.parser.elementsformatter.ElementsFormatter;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Stack;
 
+/**
+ * A container for managing multiple ChapterSelector instances and additional
+ * configuration for parsing chapters.
+ */
 @Setter
 @Getter
-public class ChapterSelectors extends Stack<ChapterSelector> {
-
-    // Звідки брати силки на глави
-    private ChapterLinks chapterLinks;
-
-    private List<String> deleteElements;
-
-    private FilterElements filterElements;
-
+public class ChapterSelectors extends BaseSelector {
+    private List<ChapterSelector> selectors = new ArrayList<>();
+    private List<String> elementsToUnwrap = new ArrayList<>();
     private ChapterSelectorSwitcher switcher;
-
     private ElementsFormatter elementsFormatter;
 
-    public void addDeleteElement(String element) {
-        if (deleteElements == null) {
-            deleteElements = new ArrayList<>();
-        }
-
-        deleteElements.add(element);
+    public void addSelector(ChapterSelector selector) {
+        selectors.add(selector);
     }
 
-    public void addDeleteElements(String... elements) {
-        if (deleteElements == null) {
-            deleteElements = new ArrayList<>();
-        }
+    public void addSelectors(ChapterSelector... selectors) {
+        this.selectors.addAll(Arrays.asList(selectors));
+    }
 
-        deleteElements.addAll(Arrays.asList(elements));
+    public void addElementToUnwrap(String element) {
+        elementsToUnwrap.add(element);
+    }
+
+    public void addElementsToUnwrap(String... elements) {
+        elementsToUnwrap.addAll(Arrays.asList(elements));
     }
 }
-

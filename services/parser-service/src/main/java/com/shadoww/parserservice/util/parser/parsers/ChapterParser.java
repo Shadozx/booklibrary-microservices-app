@@ -1,196 +1,181 @@
 package com.shadoww.parserservice.util.parser.parsers;
 
 
-import com.shadoww.api.util.texformatters.TextFormatter;
-import com.shadoww.parserservice.util.instances.BookInstance;
+import com.shadoww.parserservice.util.formatters.ChapterFormatter;
 import com.shadoww.parserservice.util.instances.ChapterInstance;
 import com.shadoww.parserservice.util.instances.ImageInstance;
-import com.shadoww.parserservice.util.parser.interfaces.*;
+import com.shadoww.parserservice.util.parser.chapterlinks.ChapterLinks;
+import com.shadoww.parserservice.util.parser.processor.ChapterPageProcessor;
+import com.shadoww.parserservice.util.parser.provider.DefaultDocumentProvider;
+import com.shadoww.parserservice.util.parser.provider.DocumentProvider;
 import com.shadoww.parserservice.util.parser.selectors.ChapterSelector;
 import com.shadoww.parserservice.util.parser.selectors.ChapterSelectors;
-import com.shadoww.api.util.texformatters.elements.TextElement;
-import com.shadoww.api.util.texformatters.elements.TextElements;
-import com.shadoww.api.util.texformatters.types.ElementType;
 import com.shadoww.parserservice.util.parser.statistics.ChapterParserStatistics;
 import lombok.Getter;
 import lombok.Setter;
 import org.jsoup.nodes.Document;
-import org.jsoup.nodes.Element;
-import org.jsoup.select.Elements;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Stack;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.*;
-import java.util.stream.Collectors;
 
 public class ChapterParser {
 
     @Setter
-    private BookInstance book;
-
+    private DocumentProvider documentProvider = new DefaultDocumentProvider();
     @Setter
     private ChapterSelectors chapterSelectors;
 
+    @Getter
     private List<ChapterInstance> chapters;
 
     @Getter
     private final List<ImageInstance> chapterImages = new ArrayList<>();
+
+    private final ChapterPageProcessor processor;
 
     private String bookUrl;
 
     @Getter
     private ChapterParserStatistics statistics;
 
+    public ChapterParser(ChapterPageProcessor processor) {
+        this.processor = processor;
+        processor.setChapterImages(chapterImages);
+    }
 
-    public List<ChapterInstance> parse(String bookUrl, BookInstance book) throws IOException {
 
-        this.book = book;
-        this.bookUrl = bookUrl;
+    public List<ChapterInstance> parse(String bookUrl) throws IOException {
+        validateInputData(bookUrl);
 
-        statistics = new ChapterParserStatistics();
+        validateChapterSelectors();
+
+        initialize();
 
         List<String> links = getLinks(chapterSelectors);
 
-        if (links != null && !links.isEmpty()) {
-
-            Stack<ChapterInstance> chapterInstances = new Stack<>();
-            for (String link : links) {
-
-                Document page = ParserHelper.getDocument(link);
-
-                if (chapterSelectors != null) {
-
-                    // видаляємо не потрібні елементи
-                    if (chapterSelectors.getDeleteElements() != null) {
-                        page.select(String.join(", ", chapterSelectors.getDeleteElements())).remove();
-                    }
-
-                    Stack<ChapterInstance> parsedChapterInstances = getChapterInstances(chapterSelectors, page);
-
-                    if (parsedChapterInstances != null) {
-                        chapterInstances.addAll(parsedChapterInstances);
-
-                        statistics.addPageParsed();
-                    }
-                }
-            }
-
-            return addNumber(formatChapters(chapterInstances));
+        if (links == null || links.isEmpty()) {
+            return new ArrayList<>();
         }
 
-        return List.of();
+        List<ChapterInstance> chapterInstances = new ArrayList<>();
+
+        for (String link : links) {
+            chapterInstances.addAll(processPage(link));
+        }
+
+        return chapters = ChapterFormatter.addChapterNumber(ChapterFormatter.formatChapters(chapterInstances));
     }
 
-    public List<ChapterInstance> parseParallel(String bookUrl, BookInstance book) throws IOException {
-        this.book = book;
-        this.bookUrl = bookUrl;
 
-        statistics = new ChapterParserStatistics();
+    public List<ChapterInstance> parseParallel(String bookUrl, ExecutorService executorService) throws IOException {
+        validateInputData(bookUrl);
+
+        validateChapterSelectors();
+
+        initialize();
 
         List<String> links = getLinks(chapterSelectors);
 
-        if (links != null && !links.isEmpty()) {
+//        links = links.stream().limit(5).toList();
 
-            Stack<ChapterInstance> chapterInstances = getAllChapterInstancesParallel(links);
-
-            return addNumber(formatChapters(chapterInstances));
-        }
-
-        return List.of();
-    }
-    public List<ChapterInstance> parse(Document htmlDocument, BookInstance book) {
-
-        this.book = book;
-        statistics = new ChapterParserStatistics();
-
-        if (htmlDocument == null) {
+        if (links == null || links.isEmpty()) {
             return List.of();
         }
 
-        Stack<ChapterInstance> chapterInstances = new Stack<>();
-
-        if (chapterSelectors != null) {
-            // Видаляємо непотрібні елементи
-            if (chapterSelectors.getDeleteElements() != null) {
-                htmlDocument.select(String.join(", ", chapterSelectors.getDeleteElements())).remove();
-            }
-
-            Stack<ChapterInstance> parsedChapterInstances = getChapterInstances(chapterSelectors, htmlDocument);
-
-            if (parsedChapterInstances != null) {
-                chapterInstances.addAll(parsedChapterInstances);
-                statistics.addPageParsed();
-            }
-        }
-
-        return addNumber(formatChapters(chapterInstances));
+        List<ChapterInstance> chapterInstances = processTasks(executorService, links);
+        return chapters = ChapterFormatter.addChapterNumber(ChapterFormatter.formatChapters(chapterInstances));
     }
 
-    private Stack<ChapterInstance> getAllChapterInstancesParallel(List<String> links) throws IOException {
+    public List<ChapterInstance> parseParallel(String bookUrl) throws IOException {
+        return parseParallel(bookUrl, Executors.newFixedThreadPool(4));
+    }
 
-        System.out.println("Available processors for getting all chapter instances: " + Runtime.getRuntime().availableProcessors());
-        ExecutorService executorService = Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors());
+    public List<ChapterInstance> parse(Document htmlDocument) {
 
-        List<Callable<Stack<ChapterInstance>>> tasks = links.stream().map(u-> (Callable<Stack<ChapterInstance>>)() -> {
-            Document page = ParserHelper.getDocument(u);
+        validateChapterSelectors();
 
-            if (chapterSelectors.getDeleteElements() != null) {
-                page.select(String.join(", ", chapterSelectors.getDeleteElements())).remove();
-            }
+        initialize();
 
-            System.out.println("Parsed link: " + u);
-            Stack<ChapterInstance> parsedChaptersInstances = getChapterInstances(chapterSelectors, page);
+        List<ChapterInstance> chapterInstances = processor.process(htmlDocument);
 
-            if (parsedChaptersInstances == null) {
-                throw new RuntimeException("Parsing chapter instances were failed!");
-            }
+        return chapters = ChapterFormatter.addChapterNumber(ChapterFormatter.formatChapters(chapterInstances));
+    }
 
-            statistics.addPageParsed();
+    private void validateInputData(String bookUrl) {
+        this.bookUrl = Objects.requireNonNull(bookUrl, "Book URL must not be null");
 
-            return parsedChaptersInstances;
-        }).toList();
+    }
 
-        Stack<ChapterInstance> results = new Stack<>();
+    private void validateChapterSelectors() {
+        Objects.requireNonNull(chapterSelectors, "Chapter selectors must not be null");
 
-        int pagesProcessedCount = 0;
+        if (Objects.isNull(chapterSelectors.getSelectors()) || chapterSelectors.getSelectors().isEmpty()) {
+            throw new IllegalArgumentException("Chapters selectors are null");
+        }
 
+        if(Objects.isNull(chapterSelectors.getChapterLinks())) {
+            throw new IllegalArgumentException("Chapter links are null!");
+        }
+    }
+
+    private void initialize() {
+        statistics = new ChapterParserStatistics();
+
+        processor.setStatistics(statistics);
+    }
+
+
+
+    private List<ChapterInstance> processPage(String link) throws IOException {
+
+        return processor.process(link);
+    }
+
+    private List<ChapterInstance> processTasks(ExecutorService executorService, List<String> links) throws IOException {
+        System.err.println("Processing " + links.size() + " links in parallel");
+        List<Callable<List<ChapterInstance>>> tasks = links.stream()
+                .map(u -> (Callable<List<ChapterInstance>>) () -> processPage(u))
+                .toList();
+        List<ChapterInstance> allChapterInstances = new ArrayList<>();
         try {
-            List<Future<Stack<ChapterInstance>>> futures = executorService.invokeAll(tasks);
-
-            try {
-
-                for (Future<Stack<ChapterInstance>> future : futures) {
-                    Stack<ChapterInstance> chapterInstances = future.get();
-
-                    if (chapterInstances != null) {
-                        results.addAll(chapterInstances);
-                        pagesProcessedCount++;
+            List<Future<List<ChapterInstance>>> futures = executorService.invokeAll(tasks);
+            for (var future : futures) {
+                try {
+                    var chapterInstances = future.get();
+                    if (chapterInstances != null && !chapterInstances.isEmpty()) { // Виправлена умова
+                        allChapterInstances.addAll(chapterInstances);
                     }
+                } catch (ExecutionException e) {
+                    System.err.println("Error processing chapter: " + e.getMessage());
+                    System.err.println("Stopped processing chapter instances");
+                    futures.forEach(f -> f.cancel(true));
                 }
-            }catch (RuntimeException | ExecutionException e) {
-                System.out.println("Stopped processing chapter instances");
-
-
-                futures.forEach(f->f.cancel(true));
             }
-
         } catch (InterruptedException e) {
-            System.out.println("Stop processing parsing chapter instances!");
-
+            System.err.println("Parallel processing interrupted: " + e.getMessage());
+            System.err.println("All processed interrupted. Stop processing parsing chapter instances!");
             Thread.currentThread().interrupt();
-        }finally {
-            executorService.shutdownNow();
+            throw new IOException("Parallel processing was interrupted", e);
+        } finally {
+            executorService.shutdown();
+            try {
+                if (!executorService.awaitTermination(60, TimeUnit.SECONDS)) {
+                    executorService.shutdownNow();
+                    System.err.println("Executor did not terminate in time, forcing shutdown");
+                }
+            } catch (InterruptedException e) {
+                executorService.shutdownNow();
+                Thread.currentThread().interrupt();
+                System.err.println("Shutdown interrupted: " + e.getMessage());
+            }
         }
-
-        if (links.size() != pagesProcessedCount) {
-            throw new RuntimeException("Chapter link size is not equal to processed pages size");
-        }
-
-
-        return results;
+        return allChapterInstances;
     }
+
 
     /**
      * книжка:
@@ -213,252 +198,22 @@ public class ChapterParser {
     //
     private List<String> getLinks(ChapterSelectors chapterSelectors) throws IOException {
 
-        if (!chapterSelectors.isEmpty()) {
-            for (ChapterSelector chapterSelector : chapterSelectors) {
+        Document document = documentProvider.getDocument(bookUrl);
 
-                ChapterLinks chapterLinks = chapterSelector.getChapterLinks();
+        for (ChapterSelector chapterSelector : chapterSelectors.getSelectors()) {
 
-                if (chapterLinks == null) {
-                    chapterLinks = chapterSelectors.getChapterLinks();
+            ChapterLinks chapterLinks = Optional.ofNullable(chapterSelector.getChapterLinks()).orElse(chapterSelectors.getChapterLinks());
 
-                }
+            List<String> links = chapterLinks.getChapterLinks(bookUrl, document.clone());
 
-                List<String> links = chapterLinks.getChapterLinks(bookUrl, ParserHelper.getDocument(bookUrl));
-
-                if (links != null) return links;
-            }
-
-
-        }
-        return null;
-    }
-
-    private Stack<ChapterInstance> getChapterInstances(ChapterSelectors chapterSelectors, Document page) {
-
-        for (ChapterSelector chapterSelector : chapterSelectors) {
-
-            Stack<ChapterInstance> chapterInstances = getPage(chapterSelector, page);
-
-            if (chapterInstances != null) return chapterInstances;
-
-        }
-
-        return null;
-
-    }
-
-    private Stack<ChapterInstance> getPage(ChapterSelector chapterSelector, Document page) {
-        String selector = chapterSelector.getSelector();
-
-        if (selector != null) {
-            Elements elements = page.select(selector);
-
-
-            ChapterSelectorSwitcher switcher = chapterSelectors.getSwitcher();
-
-            if (switcher != null) {
-                if (switcher.switchSelector(elements)) return null;
-            }
-
-            ElementsFormatter elementsFormatter = chapterSelectors.getElementsFormatter();
-
-            if (elementsFormatter != null) elements = elementsFormatter.format(elements);
-
-            if (chapterSelector.getTextSelector() != null && !chapterSelector.getTextSelector().equals("")) {
-                elements = elements.select(chapterSelector.getTextSelector());
-            }
-
-            FilterElements filterElements = chapterSelectors.getFilterElements();
-
-            if (filterElements != null) {
-                elements = elements.stream().filter(filterElements::filter).collect(Collectors.toCollection(Elements::new));
-            }
-
-            if (!elements.isEmpty()) {
-
-                System.out.println("Page has elements: " + elements.size());
-
-                Stack<ChapterInstance> chapterInstances = new Stack<>();
-
-
-                for (Element el : elements) {
-
-                    statistics.addElement(el);
-
-                    if (chapterSelector.getTitles().contains(el.tagName() + (!el.className().equals("") ? ("." + el.className()) : ""))) {
-
-                        TextConvector textConvector = chapterSelector.getTextConvector();
-                        if (textConvector != null) {
-                            textConvector.transform(chapterInstances, el);
-                        } else {
-                            ChapterInstance prev = !chapterInstances.isEmpty() ? chapterInstances.pop() : new ChapterInstance();
-
-
-                            addTitle(el, prev, chapterInstances);
-                        }
-                    } else {
-
-                        if (chapterSelector.getParagraph() != null) {
-                            ChapterInstance current = !chapterInstances.isEmpty() ? chapterInstances.pop() : new ChapterInstance();
-                            TextElements textElements = chapterSelector.getParagraph().getParagraph(el, current, this.chapterImages, this.book);
-
-                            if (textElements != null) current.addAllTextElements(textElements);
-
-                            chapterInstances.push(current);
-                        } else {
-//                            System.out.println("Paragraph is empty...");
-
-                            ChapterInstance prev = !chapterInstances.isEmpty() ? chapterInstances.pop() : new ChapterInstance();
-
-                            TextElements textElements = getParagraphText(el, prev);
-
-                            prev.addAllTextElements(textElements);
-
-                            chapterInstances.push(prev);
-                        }
-                    }
-                }
-
-                return chapterInstances;
-            } else {
-                System.out.println("Елементи тексту відсутні");
-            }
-        } else {
-            List<String> titles = chapterSelector.getTitles();
-
-            if (titles.size() == 1) {
-                String selectorTitle = titles.get(0);
-                Element elementTitle = page.select(selectorTitle).first();
-
-                ChapterInstance current = new ChapterInstance();
-                current.addTitle(elementTitle != null ? elementTitle.text() : "* * *");
-
-                Elements elements = page.select(chapterSelector.getTextSelector());
-
-                for (Element el : elements) {
-                    Paragraph paragraph = chapterSelector.getParagraph();
-
-
-                    TextElements textElements;
-                    if (paragraph != null) {
-                        textElements = paragraph.getParagraph(el, current, this.chapterImages, this.book);
-
-                    } else {
-                        textElements = getParagraphText(el, current);
-                    }
-                    if (textElements != null) current.addAllTextElements(textElements);
-                }
-
-                Stack<ChapterInstance> chapterInstances = new Stack<>();
-
-                chapterInstances.push(current);
-                return chapterInstances;
-            }
-
-
-        }
-
-        return null;
-    }
-
-    private void addTitle(Element el, ChapterInstance prev, Stack<ChapterInstance> chapterInstances) {
-        if (prev.isTextEmpty()) {
-            prev.addTitle(el.text());
-
-            chapterInstances.push(prev);
-        } else if (prev.getTitle().equals("Примечания") || prev.getTitle().equals("Примітки") || el.text().matches("\\d+")) {
-
-            prev.addTextElement(ParserHelper.formatText(el, ElementType.Paragraph));
-
-            chapterInstances.push(prev);
-        }
-
-        // якщо існує глава, але має назву глави но немає тексту
-        else if (!prev.isTitleEmpty() && prev.isTextEmpty()) {
-
-            prev.addTitle(". " + el.text());
-            chapterInstances.push(prev);
-
-        } else {
-            chapterInstances.push(prev);
-
-            ChapterInstance current = new ChapterInstance();
-
-            current.addTitle(el.text());
-
-            chapterInstances.push(current);
-
-        }
-
-    }
-
-    private TextElements getParagraphText(Element el, ChapterInstance current) {
-        if (el.tagName().equals("img")) {
-            ImageInstance image = ParserHelper.addChapterImage(el);
-
-            current.addChapterImage(image);
-
-            this.chapterImages.add(image);
-
-            TextElement element = ParserHelper.formatText(el.attr("src", image.getFileName()), ElementType.Image);
-
-            return new TextElements(List.of(element));
-        } else {
-
-            TextElement element = ParserHelper.formatText(el.text(el.text()), ElementType.Paragraph);
-
-
-            return new TextElements(List.of(element));
-        }
-    }
-
-    private List<ChapterInstance> formatChapters(List<ChapterInstance> chapters) {
-        Stack<ChapterInstance> stack = new Stack<>();
-        chapters = chapters.stream().filter(c -> !c.isEmpty()).toList();
-
-        for (int i = 0; i < chapters.size(); i++) {
-            ChapterInstance current = chapters.get(i);
-
-            if (current != null) {
-                if (i == 0 && current.isTitleEmpty()) {
-
-                    current.addTitle("* * *");
-                    stack.push(current);
-                }
-//                else if(current.isTextEmpty()) {
-//                    ChapterInstance next = i < chapters.size() ? chapters.get(i+1) : null;
-//                    if(next != null) {
-//                        next.addPreTitle(current.getTitle());
-//                    }
-//
-//                }
-
-                else if (current.isTitleEmpty()) {
-                    ChapterInstance prev = !stack.isEmpty() ? stack.pop() : new ChapterInstance();
-
-                    prev.addChapterInstance(current);
-                    stack.push(prev);
-                } else if (current.isTextEmpty()) {
-                    ChapterInstance prev = !stack.isEmpty() ? stack.pop() : new ChapterInstance();
-
-                    prev.addTextElement(TextFormatter.parseToPattern(new Element("b").text(current.getTitle()), ElementType.Other));
-
-                    stack.push(prev);
-                } else stack.push(current);
+            if (Objects.nonNull(links) && !links.isEmpty())  {
+                return links;
             }
         }
 
-        return stack;
+        return List.of();
     }
 
-
-    private List<ChapterInstance> addNumber(List<ChapterInstance> chapters) {
-        for (int i = 1; i <= chapters.size(); i++) {
-            chapters.get(i - 1).setChapterNumber(i);
-        }
-
-        return chapters;
-    }
 }
 
 /*

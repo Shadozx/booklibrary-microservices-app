@@ -1,16 +1,16 @@
 package com.shadoww.parserservice.util.parser.builders;
 
 
-import com.shadoww.parserservice.util.parser.interfaces.ChapterLinks;
-import com.shadoww.parserservice.util.parser.interfaces.Paragraph;
-import com.shadoww.parserservice.util.parser.interfaces.TextConvector;
+import com.shadoww.parserservice.util.parser.chapterlinks.ChapterLinks;
+import com.shadoww.parserservice.util.parser.paragraphprocessor.ParagraphProcessor;
+import com.shadoww.parserservice.util.parser.textconvector.TextConvector;
 import com.shadoww.parserservice.util.parser.selectors.ChapterSelector;
 
 public class ChapterSelectorBuilder {
 
-    private ChapterParserBuilder chapterParserBuilder;
+    private final ChapterParserBuilder chapterParserBuilder;
 
-    private ChapterSelector chapterSelector;
+    private final ChapterSelector chapterSelector;
 
 
     public ChapterSelectorBuilder(ChapterParserBuilder chapterParserBuilder) {
@@ -51,8 +51,8 @@ public class ChapterSelectorBuilder {
     }
 
 
-    public ChapterSelectorBuilder paragraph(Paragraph paragraph) {
-        this.chapterSelector.setParagraph(paragraph);
+    public ChapterSelectorBuilder paragraph(ParagraphProcessor paragraphProcessor) {
+        this.chapterSelector.setParagraphProcessor(paragraphProcessor);
 
         return this;
     }
@@ -66,7 +66,7 @@ public class ChapterSelectorBuilder {
 
     public ChapterParserBuilder back() {
 
-        this.chapterParserBuilder.getChapterSelectors().add(this.chapterSelector);
+        this.chapterParserBuilder.getChapterSelectors().addSelectors(this.chapterSelector);
 
         return this.chapterParserBuilder;
     }

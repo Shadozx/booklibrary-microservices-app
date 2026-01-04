@@ -1,4 +1,4 @@
-package com.shadoww.parserservice.util.parser.interfaces;
+package com.shadoww.parserservice.util.parser.chapterlinks;
 
 import org.jsoup.nodes.Document;
 
