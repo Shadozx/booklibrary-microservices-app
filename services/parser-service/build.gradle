@@ -2,6 +2,7 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '3.3.2'
     id 'io.spring.dependency-management' version '1.1.6'
+    id 'jacoco'
 }
 
 group = 'com.shadoww'
@@ -12,6 +13,8 @@ java {
         languageVersion = JavaLanguageVersion.of(17)
     }
 }
+
+
 
 repositories {
     mavenCentral()
@@ -27,10 +30,14 @@ dependencies {
     implementation project(':services:jwt-security')
 
     implementation 'org.springframework.boot:spring-boot-starter-web'
+//    testImplementation 'junit:junit:4.13.1'
 //    implementation 'org.springframework.cloud:spring-cloud-starter-config'
     annotationProcessor 'org.projectlombok:lombok'
     compileOnly 'org.projectlombok:lombok'
-    implementation 'org.jsoup:jsoup:1.15.4'
+    testAnnotationProcessor 'org.projectlombok:lombok'
+    testCompileOnly 'org.projectlombok:lombok'
+//    implementation 'org.jsoup:jsoup:1.15.4'
+    implementation 'org.jsoup:jsoup:1.21.1'
 
     developmentOnly 'org.springframework.boot:spring-boot-devtools'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -53,6 +60,14 @@ dependencies {
 
     implementation 'org.springframework.retry:spring-retry:2.0.3'
     implementation 'org.springframework.boot:spring-boot-starter-aop'
+
+//    testImplementation 'org.mockito:mockito-core:5.2.0'
+//    testImplementation 'org.mockito:mockito-inline:5.2.0' // для мокання статичних методів
+//    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.0' // або яка у тебе є
+
+    // cache
+    implementation 'com.github.ben-manes.caffeine:caffeine:3.1.8'
+    implementation 'redis.clients:jedis:6.0.0'
 }
 
 dependencyManagement {
@@ -61,6 +76,35 @@ dependencyManagement {
     }
 }
 
-tasks.named('test') {
-    useJUnitPlatform()
+jacoco {
+    toolVersion = "0.8.11" // або останню
 }
+
+jacocoTestReport {
+    dependsOn test // щоб спочатку запускались тести
+
+    reports {
+        html.required = true
+        xml.required = true
+        csv.required = false
+    }
+}
+
+jacocoTestCoverageVerification {
+    violationRules {
+        rule {
+            limit {
+                minimum = 0.80 // 80% покриття – можна змінити
+            }
+        }
+    }
+}
+
+test {
+    useJUnitPlatform()
+    finalizedBy jacocoTestReport // автоматично створює звіт після тестів
+}
+
+//tasks.named('test') {
+//    useJUnitPlatform()
+//}
